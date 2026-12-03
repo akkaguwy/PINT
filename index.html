@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="home.css?v=4.34" />
   <link rel="stylesheet" href="update.css?v=4.5" />
   <link rel="stylesheet" href="theme.css?v=4.19" />
-  <link rel="stylesheet" href="games.css?v=4.45" />
+  <link rel="stylesheet" href="games.css?v=4.46" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=4.34" />
   <style>
     .tom-joke-sections {
@@ -234,6 +234,20 @@
               <button class="button button-gold">Join outing</button></form>
             <button id="x-invite" class="button button-outline">Share invite</button>
             <input id="x-link" aria-label="Copy outing invitation link" readonly hidden>
+            <section aria-labelledby="x-photo-heading">
+              <h3 id="x-photo-heading">Outing photos</h3>
+              <div id="x-photo-controls" hidden>
+                <p>Photos you add here also appear in PINT’s public Photo Gallery.</p>
+                <div class="bingo-toolbar">
+                  <button id="x-take" type="button" class="button button-gold">Take a photo</button>
+                  <button id="x-pick" type="button" class="button button-outline">Choose a photo</button>
+                  <button id="x-retry" type="button" class="button button-outline" hidden>Retry upload</button>
+                </div>
+                <input type="file" id="x-camera" accept="image/*" capture="environment" hidden>
+                <input type="file" id="x-file" accept="image/*" hidden>
+              </div>
+              <p id="x-photo-status" role="status"></p><div id="x-album" class="outing-photos"></div>
+            </section>
             <section id="x-tracker" hidden aria-label="My outing progress">
               <p id="x-progress"></p><progress id="x-meter" aria-labelledby="x-progress"></progress>
               <h3 id="x-next"></h3>
@@ -498,7 +512,7 @@
     </section>
     <section class="gallery-section shell" id="gallery" aria-labelledby="gallery-title">
       <div class="section-heading">
-        <div><span class="overline">PINT COMMUNITY</span><h2 id="gallery-title">Photo Gallery</h2><p>Photos shared with pub reviews. Tap any photo to see it full size.</p></div>
+        <div><span class="overline">PINT COMMUNITY</span><h2 id="gallery-title">Photo Gallery</h2><p>Photos from pub reviews and 12 Pubs outings. Tap any photo to see it full size.</p></div>
         <label class="gallery-filter">Destination
           <select id="gallery-region"><option value="all">All destinations</option><option value="Cardiff">Cardiff</option><option value="Vale">Vale of Glamorgan</option><option value="Dublin">Dublin</option><option value="Methven">Methven</option></select>
         </label>
@@ -637,7 +651,7 @@
   </aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="photos.js" defer></script>
-  <script src="shared.js?v=4.37" defer></script>
+  <script src="shared.js?v=4.46" defer></script>
   <script src="feedback.js?v=4.24" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
   <script src="dublin_directory.js?v=4.36" defer></script>
@@ -647,7 +661,7 @@
   <script type="module" src="firebase_auth.js?v=4.5"></script>
   <script src="home.js?v=4.34" defer></script>
   <script src="custom_golf.js?v=4.19" defer></script>
-  <script src="gallery.js?v=4.19" defer></script>
+  <script src="gallery.js?v=4.46" defer></script>
   <script src="app.js?v=4.43" defer></script>
   <script src="shortlists.js?v=4.20" defer></script>
   <script src="pub_golf.js?v=4.19" defer></script>
@@ -655,7 +669,7 @@
   <script src="bingo.js?v=4.25" defer></script>
   <script src="darts.js?v=4.28" defer></script>
   <script src="recaps.js?v=4.32" defer></script>
-  <script src="christmas.js?v=4.45" defer></script>
+  <script src="christmas.js?v=4.46" defer></script>
   <script src="navigation.js?v=4.37" defer></script>
   <script>
     (() => {

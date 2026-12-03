@@ -325,3 +325,7 @@ body:is([data-screen="christmas"], [data-screen="games"], [data-screen="pub-golf
 #x-tracker h3 {margin:.75rem 0}
 #x-tracker .bingo-toolbar {margin:0}
 #x-edit, #x-route button {min-height:44px}
+
+.outing-photos {display:flex;gap:.5rem;overflow-x:auto;margin-bottom:1rem}
+.outing-photos a {flex:none}
+.outing-photos img {width:6rem;height:6rem;object-fit:cover;border-radius:8px}

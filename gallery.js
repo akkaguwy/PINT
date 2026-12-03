@@ -11,6 +11,19 @@
   const timestamp=review=>Number(review.createdAt)||Date.parse(review.createdAt||review.date)||0;
   const meta=photo=>[photo.author,photo.date].filter(Boolean).join(' · ');
 
+  let outingItems = [], reviewItems = [];
+  function combine(){
+    photos = [...outingItems,...reviewItems].sort((a,b)=>b.time-a.time);
+    display();
+  }
+  async function refreshOutings(){
+    try { outingItems = await window.PintShared.outingPhotos(); combine(); }
+    catch { /* Keep the last available photos when the media service is offline. */ }
+  }
+  document.addEventListener('pint:outing-photo', refreshOutings);
+  document.addEventListener('pint:screen-change', event => { if(event.detail?.screen==='gallery')refreshOutings(); });
+  window.setInterval(()=>{if(!document.hidden)refreshOutings();},30000);
+  refreshOutings();
   function display(){
     filtered=region.value==='all'?photos:photos.filter(photo=>photo.region===region.value);
     shown=filtered.slice(0,limit);
@@ -31,18 +44,18 @@
   }
   function render({pubs,reviews,connected:online,initial:loading}){
     const venues=new Map(pubs.map(pub=>[pub.id,pub]));
-    photos=[...reviews].filter(review=>Number(review.photoCount)>0)
+    reviewItems=[...reviews].filter(review=>Number(review.photoCount)>0)
       .sort((a,b)=>timestamp(b)-timestamp(a))
       .flatMap(review=>{
         const pub=venues.get(review.pubId);
         return window.PintShared.photoUrls(review).map((src,index)=>({
-          src,number:index+1,pubId:pub?.id,region:pub?.region,name:pub?.name||'Pub review',
+          src,time:timestamp(review),number:index+1,pubId:pub?.id,region:pub?.region,name:pub?.name||'Pub review',
           author:review.reviewerName||'PINT member',date:review.date
         }));
       });
     connected=online;
     initial=loading;
-    display();
+    combine();
   }
   region.addEventListener('change',()=>{limit=pageSize;display()});
   more.addEventListener('click',()=>{
@@ -65,7 +78,7 @@
     position.textContent=(index+1)+' of '+viewerPhotos.length;
     previous.setAttribute('aria-disabled',String(index===0));
     nextButton.setAttribute('aria-disabled',String(index===viewerPhotos.length-1));
-    image.alt='Review photo from '+photo.name;
+    image.alt='Photo from '+photo.name;
     image.src=photo.src;
   }
   function move(offset){showPhoto(viewerIndex+offset)}

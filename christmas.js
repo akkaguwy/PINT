@@ -90,10 +90,75 @@
     message(ids.length + ' stops marked as visited.');
   }
   $('edit').onclick = () => { editing = !editing; render(outing); };
+  let albumTag = '', photoContext = '', albumEpoch = 0, albumSignature = '', pendingPhoto, uploading = false;
+  const photoStatus = text => { $('photo-status').textContent = text; };
+  function photoButtons() {
+    $('take').disabled = $('pick').disabled = uploading || !albumTag;
+    $('retry').hidden = !pendingPhoto || pendingPhoto.outingId !== photoContext || uploading;
+  }
+  async function refreshAlbum() {
+    const tag = albumTag, epoch = ++albumEpoch;
+    if (!tag || !activeId || document.hidden) return;
+    try {
+      const photos = (await api.outingPhotos()).filter(photo => photo.outing === tag);
+      if (tag !== albumTag || epoch !== albumEpoch) return;
+      const signature = JSON.stringify(photos.map(photo => photo.src));
+      if (signature === albumSignature) return;
+      albumSignature = signature;
+      $('album').replaceChildren(...photos.map(photo => {
+        const a = document.createElement('a'), img = document.createElement('img');
+        a.href = img.src = photo.src; a.target = '_blank'; a.rel = 'noopener';
+        img.alt = 'Outing photo by ' + photo.author; img.loading = 'lazy'; a.append(img);
+        return a;
+      }));
+      if (!photos.length) $('album').textContent = 'No outing photos yet.';
+    } catch { if (epoch === albumEpoch && !albumSignature) $('album').textContent = 'Photos could not be loaded.'; }
+  }
+  async function openAlbum(id) {
+    if (photoContext === id) return;
+    photoContext = id; albumTag = albumSignature = ''; albumEpoch++;
+    $('album').textContent = 'Loading photos…'; photoStatus(''); photoButtons();
+    const bytes = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id));
+    if (photoContext !== id) return;
+    albumTag = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2,'0')).join('');
+    photoButtons(); refreshAlbum();
+  }
+  async function postPhoto() {
+    const pending = pendingPhoto;
+    if (!pending || uploading || pending.outingId !== activeId) return;
+    uploading = true; photoButtons(); photoStatus('Saving photo…');
+    try {
+      await api.uploadOutingPhoto(pending);
+      pendingPhoto = null;
+      document.dispatchEvent(new Event('pint:outing-photo'));
+      if (activeId === pending.outingId) {
+        photoStatus('Photo saved to this outing and the Photo Gallery.');
+        refreshAlbum();
+      }
+    } catch (error) {
+      if (activeId === pending.outingId) photoStatus(error.message + ' Retry or choose another photo.');
+    } finally { uploading = false; photoButtons(); }
+  }
+  for (const [button,input] of [['take','camera'],['pick','file']]) {
+    $(button).onclick = () => $(input).click();
+    $(input).onchange = () => {
+      const file = $(input).files[0]; $(input).value = '';
+      if (!file || !outing || uploading || !albumTag) return;
+      const stop = outing.route.find(s => !visitedStops().includes(s.id));
+      const region = window.PintDirectory?.pubs().find(p => p.id === stop?.id)?.region || '';
+      pendingPhoto = {file,outingId:outing.id, id:crypto.randomUUID(), time:Date.now(),
+        author:saved[outing.id]?.name || 'PINT member',tag:{outing:albumTag,title:outing.title,region}};
+      postPhoto();
+    };
+  }
+  $('retry').onclick = postPhoto;
+  window.setInterval(() => { if (activeId) refreshAlbum(); }, 30000);
   function render(value) {
     outing = value;
     const joined = !!saved[value.id]?.title;
     $('outing').hidden = false;
+    $('photo-controls').hidden = !joined;
+    openAlbum(value.id);
     $('title').textContent = value.title;
     $('members').textContent = 'Going · ' + value.members.join(', ');
     const visited = tracker(joined);
@@ -151,6 +216,7 @@
     busy = reading = false;
     activeId = document.body.dataset.screen === 'christmas' ? new URL(location.href).searchParams.get('outing') : null;
     outing = null;
+    photoContext = albumTag = ''; albumEpoch++;
     $('lobby').hidden = !!activeId;
     $('back').hidden = !activeId;
     $('outing').hidden = $('link').hidden = true;
@@ -172,6 +238,7 @@
     try {
       const result = await api.christmasWrite({...payload,secret:keyFor(payload.id)});
       if (epoch !== generation) return;
+      if (payload.name) saved[result.id].name = payload.name.trim();
       saved[result.id].title = result.title;
       persist();
       if (payload.action === 'create') {
