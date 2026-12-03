@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="home.css?v=4.34" />
   <link rel="stylesheet" href="update.css?v=4.5" />
   <link rel="stylesheet" href="theme.css?v=4.19" />
-  <link rel="stylesheet" href="games.css?v=4.37" />
+  <link rel="stylesheet" href="games.css?v=4.45" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css?v=4.34" />
   <style>
     .tom-joke-sections {
@@ -216,7 +216,7 @@
         <div class="games-picker christmas-panel">
           <h2 id="christmas-heading" tabindex="-1">12 Pubs of Christmas</h2>
           <div id="x-lobby">
-            <p>Start an outing and send the link to your mates. Everyone who joins can help choose the twelve stops.</p>
+            <p>Start an outing and send the link to your mates. Choose the stops together, then follow the route on the night.</p>
             <div class="bingo-toolbar" role="group" aria-label="Outing options">
               <button id="x-show-saved" type="button" class="button button-gold" aria-controls="x-saved" aria-expanded="false">My outings</button>
               <button id="x-show-create" type="button" class="button button-outline" aria-controls="x-create" aria-expanded="false">Start an outing</button>
@@ -234,8 +234,19 @@
               <button class="button button-gold">Join outing</button></form>
             <button id="x-invite" class="button button-outline">Share invite</button>
             <input id="x-link" aria-label="Copy outing invitation link" readonly hidden>
-            <h3 id="x-count"></h3><ol id="x-route"></ol>
+            <section id="x-tracker" hidden aria-label="My outing progress">
+              <p id="x-progress"></p><progress id="x-meter" aria-labelledby="x-progress"></progress>
+              <h3 id="x-next"></h3>
+              <div class="bingo-toolbar">
+                <a id="x-walk" class="button button-outline" target="_blank" rel="noopener">Walking directions</a>
+                <button id="x-visit" type="button" class="button button-gold">Mark as visited</button>
+                <button id="x-undo" type="button" class="button button-outline">Undo last visit</button>
+              </div>
+            </section>
+            <h3 id="x-count"></h3>
+            <button id="x-edit" type="button" class="button button-outline" aria-pressed="false">Edit route</button><ol id="x-route"></ol>
             <form id="x-add" hidden>
+              <label>Destination<select id="x-region"><option value="">All destinations</option><option>Cardiff</option><option value="Vale">Vale of Glamorgan</option><option>Dublin</option><option value="Methven">Methven NZ</option></select></label>
               <label>Find a pub<input id="x-search" type="search" placeholder="Search by pub, town or region"></label>
               <label>Matching pubs<select id="x-options"></select></label>
               <button class="button button-gold">Add stop</button>
@@ -644,7 +655,7 @@
   <script src="bingo.js?v=4.25" defer></script>
   <script src="darts.js?v=4.28" defer></script>
   <script src="recaps.js?v=4.32" defer></script>
-  <script src="christmas.js?v=4.38" defer></script>
+  <script src="christmas.js?v=4.45" defer></script>
   <script src="navigation.js?v=4.37" defer></script>
   <script>
     (() => {

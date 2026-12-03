@@ -6,6 +6,7 @@
   let saved;
   try { saved = JSON.parse(localStorage.getItem(storeKey)) || {}; } catch { saved = {}; }
   let outing, activeId, generation = 0, busy = false, reading = false;
+  let editing = false;
   let pendingCreate = crypto.randomUUID();
   const message = value => { $('status').textContent = value; };
   function persist() { localStorage.setItem(storeKey, JSON.stringify(saved)); }
@@ -53,28 +54,62 @@
     const query = $('search').value.trim().toLowerCase();
     const used = new Set(outing.route.map(stop => stop.id));
     const pubs = (window.PintDirectory?.pubs() || []).filter(pub =>
-      !used.has(pub.id) && [pub.name, pub.area, pub.region].join(' ').toLowerCase().includes(query));
+      !used.has(pub.id) && (!$('region').value || pub.region === $('region').value) && [pub.name, pub.area, pub.region].join(' ').toLowerCase().includes(query));
     $('options').replaceChildren(...pubs.map(pub => new Option([pub.name,pub.area].filter(Boolean).join(' · '), pub.id)));
     if (pubs.some(pub => pub.id === previous)) $('options').value = previous;
     if (!pubs.length) $('options').add(new Option('No matching pubs', ''));
     $('add').querySelector('button').disabled = !pubs.length || busy;
   }
+  function visitedStops() {
+    const ids = new Set(outing.route.map(stop => stop.id));
+    return (saved[outing.id]?.visited || []).filter(id => ids.has(id));
+  }
+  function tracker(joined) {
+    const visited = visitedStops();
+    const next = outing.route.find(stop => !visited.includes(stop.id));
+    $('tracker').hidden = !joined || !outing.route.length;
+    $('progress').textContent = visited.length + ' of ' + outing.route.length + ' visited on this phone';
+    $('meter').max = outing.route.length || 1;
+    $('meter').value = visited.length;
+    $('next').textContent = next ? 'Up next · ' + next.name : 'Route complete';
+    $('visit').hidden = $('walk').hidden = !next;
+    $('undo').hidden = !visited.length;
+    if (next) {
+      const pub = window.PintDirectory?.pubs().find(p => p.id === next.id);
+      const destination = [...new Set([next.name, pub?.address, next.area, pub?.region].filter(Boolean))].join(', ');
+      $('walk').href = 'https://www.google.com/maps/dir/?' + new URLSearchParams({api:'1',destination,travelmode:'walking'});
+      $('visit').onclick = () => updateVisits([...visited, next.id]);
+    }
+    $('undo').onclick = () => updateVisits(visited.slice(0,-1));
+    return visited;
+  }
+  function updateVisits(ids) {
+    saved[outing.id].visited = ids;
+    persist();
+    render(outing);
+    message(ids.length + ' stops marked as visited.');
+  }
+  $('edit').onclick = () => { editing = !editing; render(outing); };
   function render(value) {
     outing = value;
     const joined = !!saved[value.id]?.title;
     $('outing').hidden = false;
     $('title').textContent = value.title;
     $('members').textContent = 'Going · ' + value.members.join(', ');
-    $('count').textContent = value.route.length + ' of 12 stops';
+    const visited = tracker(joined);
+    $('count').textContent = 'Shared route · ' + value.route.length + ' of 12 stops';
+    $('edit').hidden = !joined || !value.route.length;
+    $('edit').textContent = editing ? 'Finish editing' : 'Edit route';
+    $('edit').setAttribute('aria-pressed', String(editing));
     $('join').hidden = joined;
-    $('add').hidden = !joined || value.route.length >= 12;
+    $('add').hidden = !joined || (!editing && value.route.length > 0) || value.route.length >= 12;
     $('link').value = link(value.id);
     $('route').replaceChildren(...value.route.map((stop, index) => {
       const li = document.createElement('li');
       const area = document.createElement('small');
-      area.textContent = stop.area;
+      area.textContent = [stop.area, visited.includes(stop.id) ? '✓ Visited' : ''].filter(Boolean).join(' · ');
       li.append(stop.name, area);
-      if (joined) {
+      if (joined && editing) {
         for (const [action,label,disabled] of [['up','Earlier',index === 0],['down','Later',index === value.route.length-1],['remove','Remove',false]]) {
           const button = document.createElement('button');
           button.className = 'button button-outline';
@@ -119,10 +154,11 @@
     $('lobby').hidden = !!activeId;
     $('back').hidden = !activeId;
     $('outing').hidden = $('link').hidden = true;
-    $('search').value = '';
+    editing = false;
+    $('region').value = $('search').value = '';
     message(activeId ? 'Loading outing…' : '');
     $('status').dataset.loading = '1';
-    showPanel(null);
+    showPanel(activeId ? null : Object.values(saved).some(item => item.title) ? 'saved' : 'create');
     listSaved();
     refresh();
   }
@@ -167,10 +203,14 @@
     write({action:'join',id:activeId,name:e.target.elements.person.value});
   };
   $('search').oninput = options;
+  $('region').onchange = options;
   $('add').onsubmit = e => {
     e.preventDefault();
     const pub = window.PintDirectory.pubs().find(p => p.id === $('options').value);
-    if (pub && outing.route.length < 12) saveRoute([...outing.route,{id:pub.id,name:pub.name,area:pub.area || pub.region || ''}]);
+    if (pub && outing.route.length < 12) {
+      editing = true;
+      saveRoute([...outing.route,{id:pub.id,name:pub.name,area:pub.area || pub.region || ''}]);
+    }
   };
   $('invite').onclick = async () => {
     const url = link(activeId);

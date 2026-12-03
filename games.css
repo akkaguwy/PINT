@@ -318,3 +318,10 @@ body:is([data-screen="christmas"], [data-screen="games"], [data-screen="pub-golf
 #x-route button {margin:.35rem .3rem 0 0;padding:.45rem .65rem}
 #x-saved a {display:block;padding:.5rem 0}
 #x-status:not(:empty) {margin:1rem 0}
+
+#x-tracker {margin:1.25rem 0;padding:1rem;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+#x-tracker p {margin:0;color:var(--green);font-weight:700}
+#x-meter {width:100%;height:.65rem;accent-color:var(--green)}
+#x-tracker h3 {margin:.75rem 0}
+#x-tracker .bingo-toolbar {margin:0}
+#x-edit, #x-route button {min-height:44px}
