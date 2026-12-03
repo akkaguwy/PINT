@@ -45,3 +45,35 @@ html[data-season="christmas"] .home-feature::after, html[data-season="christmas"
 }
 html[data-season="christmas"] .home-feature::after { height:9px; background-color:transparent; }
 html[data-season="christmas"] .brand-mark { background:#84323c; }
+
+.christmas-invitation {display:none;}
+/* December's illustrated pub sign sits above the home actions. */
+html[data-season="christmas"] .christmas-invitation {
+  display:flex; align-items:center; isolation:isolate; position:relative; overflow:hidden;
+  min-height:164px; padding:clamp(20px,4vw,36px); border:1px solid #b79a64; border-radius:16px;
+  background:radial-gradient(ellipse at 78% 75%,#375654,transparent 60%),#173932;
+  color:#fff2d8;
+}
+.christmas-invitation::before {
+  content:""; position:absolute; z-index:-1; inset:0 0 0 34%;
+  background:url("./christmas-pub.svg") right bottom / contain no-repeat;
+}
+.christmas-invitation::after {
+  content:""; pointer-events:none; position:absolute; inset:5px; border:1px solid #e6c28370; border-radius:11px;
+}
+.christmas-invitation h2 {margin:0 0 12px; color:inherit; font:700 clamp(26px,4vw,46px)/1.08 'Playfair Display',Georgia,serif;}
+.christmas-invitation a {display:inline-flex; align-items:center; gap:.8em; min-height:44px; padding:0 14px;
+  border:1px solid #e3bf80; border-radius:6px; background:#f4dca8; color:#253c30; font-weight:750;}
+html[data-season="christmas"] .tom-roast {background:#702e3a; color:#fff3da; border:1px solid #b49365;}
+html[data-season="christmas"] .tom-roast button {background:#f4dca8; color:#51252c;}
+html[data-season="christmas"] .home-feature, html[data-season="christmas"] .christmas-panel {
+  background-color:#173f34;
+  background-image:repeating-linear-gradient(90deg,transparent 0 32px,#ae905018 32px 34px,transparent 34px 51px,#44192933 51px 65px),
+    repeating-linear-gradient(0deg,transparent 0 32px,#ae905018 32px 34px,transparent 34px 51px,#44192933 51px 65px);
+}
+html[data-season="christmas"] .christmas-panel {background-color:#faf3e6;}
+@media(max-width:620px) {
+  html[data-season="christmas"] .christmas-invitation {align-items:flex-start; min-height:218px; padding:19px 18px;}
+  .christmas-invitation::before {inset:65px 0 0; background-size:auto 100%;}
+  .christmas-invitation h2 {margin-bottom:7px;}
+}
