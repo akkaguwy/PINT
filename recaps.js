@@ -14,14 +14,75 @@
   $('recap-venues').innerHTML=(typeof window.PintDirectory?.pubs==='function'?window.PintDirectory.pubs():[]).map(p=>`<option value="${safe(p.name)}"></option>`).join('');
   function list(){
     $('recap-saved').innerHTML=nights.length?nights.map(n=>`<div class="recap-saved-item"><button class="button button-outline" type="button" data-night="${safe(n.id)}">${safe(n.title)}</button><button class="button recap-remove-night" type="button" data-remove-night="${safe(n.id)}" aria-label="Remove ${safe(n.title)} from My nights">Remove</button></div>`).join(''):'<p class="small-print">No nights saved in this app yet. Join with a link or start one below.</p>';
-    const last=nights[0];$('home-recap-label').textContent=last?'Revisit '+last.title:'What happened last night?';
+    const last=nights[0];$('home-recap-label').textContent=last?'Live nights · '+last.title:'Start or join a night out';
   }
   function remember(n){nights=[n,...nights.filter(x=>x.id!==n.id)].slice(0,30);storage.set('pint-recap-nights',nights);list()}
-  function timeline(moments){const next=JSON.stringify(moments);if(next===signature)return;signature=next;
-    $('recap-summary').textContent=`${moments.length} moments · ${moments.filter(m=>m.mediaType==='image/jpeg').length} photos · ${moments.filter(m=>m.mediaType.startsWith('video/')).length} videos`;
-    $('recap-timeline').innerHTML=moments.length?moments.map(m=>{const src=API+'/api/recaps/media/'+current.id+'/'+m.id;return `<article class="recap-card"><div class="recap-card-head"><time datetime="${new Date(m.occurredAt).toISOString()}">${safe(new Date(m.occurredAt).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</time><strong>${safe(m.venue||'Somewhere on the night')}</strong><small>Added by ${safe(m.author)}</small></div>${m.mediaType==='image/jpeg'?`<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${safe(m.note||'Night photo')}" loading="lazy" /></a>`:m.mediaType?`<video controls playsinline preload="metadata" src="${src}"></video><p><a href="${src}" target="_blank" rel="noopener">Open video ↗</a></p>`:''}${m.note?`<p>${safe(m.note)}</p>`:''}</article>`}).join(''):'<p class="recap-empty">The night starts here. Add the first photo, video or memory.</p>';
+  function timeline(moments){drawLive(moments);const next=JSON.stringify(moments);if(next===signature)return;signature=next;
+    $('recap-summary').textContent=`${moments.length} moments · ${moments.filter(m=>m.mediaType==='image/jpeg').length} photos · ${moments.filter(m=>String(m.mediaType||'').startsWith('video/')).length} videos`;
+    $('recap-timeline').innerHTML=moments.length?moments.map(m=>{const src=API+'/api/recaps/media/'+current.id+'/'+m.id;return `<article class="recap-card"><div class="recap-card-head"><time datetime="${new Date(m.occurredAt).toISOString()}">${safe(new Date(m.occurredAt).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</time><strong>${safe(m.venue||'Somewhere on the night')}</strong><small>Added by ${safe(m.author)}</small></div>${m.mediaType==='image/jpeg'?`<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${safe(m.note||'Night photo')}" loading="lazy" /></a>`:m.mediaType?`<video controls playsinline preload="metadata" src="${src}"></video><p><a href="${src}" target="_blank" rel="noopener">Open video ↗</a></p>`:''}${m.note?`<p>${safe(readableNote(m))}</p>`:''}</article>`}).join(''):'<p class="recap-empty">The night starts here. Add the first photo, video or memory.</p>';
   }
-  async function load(id,quiet=false){if(loading)return false;loading=true;if(!quiet)message('Loading your night…');try{const v=await call('/api/recaps?id='+encodeURIComponent(id));if(current?.id!==id){signature='';current=v.night;}remember(v.night);$('recap-album').hidden=false;$('recap-title').textContent=v.night.title;$('recap-share-link').value=link(id);timeline(v.moments);if(!quiet)message('');return true;}catch(e){message(e.message+' Your upload has not been cleared.');return false;}finally{loading=false}}
+  async function load(id,quiet=false){if(loading)return false;loading=true;if(!quiet)message('Loading your night…');try{const v=await call('/api/recaps?id='+encodeURIComponent(id));if(current?.id!==id){signature='';current=v.night;entry.hidden=true;}remember(v.night);$('recap-album').hidden=false;$('recap-title').textContent=v.night.title;$('recap-share-link').value=link(id);timeline(v.moments);if(!quiet)message('');return true;}catch(e){message(e.message+' Your upload has not been cleared.');return false;}finally{loading=false}}
+
+  // Live controls use ordinary shared moments, preserving compatibility with existing albums.
+  const marker='[PINT LIVE] ';
+  let liveMoments=[], livePending=false, retryEvent=null;
+  const panel=document.createElement('section');
+  panel.className='recap-live-panel';
+  panel.innerHTML='<div style="background:#193c2c;color:#fff;border:1px solid #a98b56;border-radius:16px;padding:18px;margin:16px 0"><h3 id="live-state">Live Night Out</h3><p id="live-current"></p><p id="live-stats"></p><p id="live-members"></p><div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))"><button type="button" class="button button-gold" data-live="join">Join the night</button><button type="button" class="button button-outline" data-live="checkin">Check into pub</button><button type="button" class="button button-outline" data-live="photo">Photo / video</button><button type="button" class="button button-outline" data-live="quote">Add a quote</button><button type="button" class="button button-outline" data-live="vote">Vote next pub</button><button type="button" class="button button-outline" data-live="finish">Finish night</button></div><form id="live-entry" hidden style="margin-top:12px"><label id="live-label" for="live-value">Pub</label><input id="live-value" maxlength="100" list="recap-venues" required style="width:100%;margin:8px 0"><button class="button button-gold" type="submit">Save</button><button class="button button-outline" type="button" data-live="cancel">Cancel</button></form><p id="live-votes"></p><p class="small-print">Shared with anyone holding this night link. Votes and names are self-reported. No GPS tracking.</p></div>';
+  $('recap-album').insertBefore(panel,$('recap-album').firstChild);
+  const entry=$('live-entry'),value=$('live-value');
+  let action='';
+  function parseLive(m){
+    if(typeof m.note!=='string'||!m.note.startsWith(marker))return null;
+    try{const x=JSON.parse(m.note.slice(marker.length));return ['start','join','checkin','vote','finish'].includes(x.type)?x:null}catch{return null}
+  }
+  function drawLive(moments){
+    liveMoments=moments;
+    const events=moments.map(m=>({m,x:parseLive(m)})).filter(e=>e.x).sort((a,b)=>Number(a.m.occurredAt)-Number(b.m.occurredAt)||String(a.m.id).localeCompare(String(b.m.id)));
+    const last=events.filter(e=>e.x.type==='start'||e.x.type==='finish').at(-1);
+    const finished=last?.x.type==='finish', active=last?.x.type==='start';
+    const stops=events.filter(e=>e.x.type==='checkin'), people=new Set(moments.map(m=>m.author).filter(Boolean));
+    $('live-state').textContent=finished?'Night finished · recap':active?'● LIVE NIGHT OUT':'Live Night Out';
+    $('live-current').textContent=stops.length?'Current pub: '+stops.at(-1).m.venue:'No pub checked in yet';
+    $('live-stats').textContent=stops.length+' check-ins · '+moments.filter(m=>m.mediaType==='image/jpeg').length+' photos · '+moments.filter(m=>String(m.mediaType||'').startsWith('video/')).length+' videos';
+    $('live-members').textContent=people.size?'Contributors: '+[...people].join(', '):'Invite your mates to join';
+    const votes=new Map();
+    const since=Number(stops.at(-1)?.m.occurredAt||0);
+    events.filter(e=>e.x.type==='vote'&&Number(e.m.occurredAt)>=since).forEach(e=>votes.set(String(e.m.author).trim().toLowerCase(),e.m.venue));
+    const tally=new Map();for(const pub of votes.values())tally.set(pub,(tally.get(pub)||0)+1);
+    $('live-votes').textContent=tally.size?'Next pub votes: '+[...tally].sort((a,b)=>b[1]-a[1]).map(([p,n])=>p+' ('+n+')').join(' · '):'No votes for the next pub yet.';
+    panel.querySelector('[data-live="join"]').textContent=active?'Join the night':finished?'Reopen night':'Start live night';
+    for(const type of ['checkin','vote','finish'])panel.querySelector('[data-live="'+type+'"]').disabled=!active||livePending;
+    panel.querySelector('[data-live="join"]').disabled=livePending;
+  }
+  async function postLive(type,pub=''){
+    if(!current||busy||loading||livePending){message('Another action is in progress. Try again shortly.');return}
+    const author=form.elements.author.value.trim()||window.prompt('Your display name');
+    if(!author||!author.trim())return;
+    const name=author.trim().slice(0,40);form.elements.author.value=name;
+    const nightId=current.id,key=JSON.stringify([nightId,type,pub,name]);
+    if(retryEvent?.key!==key)retryEvent={key,id:crypto.randomUUID(),time:Date.now()};
+    const data=new FormData();
+    Object.entries({id:retryEvent.id,nightId,author:name,venue:pub,note:marker+JSON.stringify({type}),occurredAt:String(retryEvent.time)}).forEach(([k,v])=>data.set(k,v));
+    busy=true;livePending=true;drawLive(liveMoments);message('Saving live update…');
+    try{
+      const response=await fetch(API+'/api/recaps/moments',{method:'POST',body:data,signal:AbortSignal.timeout(30000)});
+      if(!response.ok)throw Error('Could not save live update. Try again.');
+      retryEvent=null;storage.set('pint-recap-author',name);entry.hidden=true;
+      const refreshed=await load(nightId,true);if(refreshed)message('Live update saved for everyone.');
+    }catch(e){message(e.message+' You can retry the same action.')}finally{busy=false;livePending=false;drawLive(liveMoments)}
+  }
+  panel.addEventListener('click',e=>{
+    const type=e.target.closest('[data-live]')?.dataset.live;if(!type||busy||loading)return;
+    if(type==='cancel'){entry.hidden=true;return}
+    if(type==='photo'||type==='quote'){const details=form.closest('details');if(details)details.open=true;form.scrollIntoView({block:'center',behavior:'smooth'});if(type==='quote')form.elements.note.focus();return}
+    if(type==='join'){const state=panel.querySelector('[data-live="join"]').textContent;postLive(state==='Join the night'?'join':'start');return}
+    if(type==='finish'){if(confirm('Mark this night as finished for everyone? Photos and notes remain available.'))postLive('finish');return}
+    action=type;entry.hidden=false;value.value='';$('live-label').textContent=type==='vote'?'Which pub next?':'Which pub are you at?';value.focus();
+  });
+  entry.addEventListener('submit',e=>{e.preventDefault();if(value.value.trim())postLive(action,value.value.trim().slice(0,100))});
+  function readableNote(m){const x=parseLive(m);return x?({start:'Live night started',join:'Joined the night',checkin:'Checked into '+m.venue,vote:'Voted for '+m.venue,finish:'Night finished'})[x.type]:m.note}
+
   function invitedNightId(input){
     const value=String(input||'').trim();
     if(/^[0-9a-f-]{36}$/i.test(value))return value;
@@ -63,7 +124,7 @@
       nights=nights.filter(n=>n.id!==id);
       storage.set('pint-recap-nights',nights);
       if(active){
-        current=null;signature='';
+        current=null;signature='';entry.hidden=true;liveMoments=[];
         $('recap-album').hidden=true;
         $('recap-title').textContent='';
         $('recap-summary').textContent='';
@@ -118,6 +179,6 @@
   });
   function fromURL(){const id=new URL(location.href).searchParams.get('night');if(id&&/^[0-9a-f-]{36}$/i.test(id)&&current?.id!==id)load(id)}
   document.addEventListener('pint:screen-change',e=>{if(e.detail.screen==='recaps'){fromURL();if(!current&&nights[0])load(nights[0].id)}});window.addEventListener('popstate',fromURL);
-  setInterval(()=>{if(current&&!busy&&!document.hidden&&document.body.dataset.screen==='recaps')load(current.id,true)},20000);
+  setInterval(()=>{if(current&&!busy&&!document.hidden&&document.body.dataset.screen==='recaps')load(current.id,true)},8000);
   window.addEventListener('beforeunload',e=>{if(busy){e.preventDefault();e.returnValue=''}});list();fromURL();
 })();
