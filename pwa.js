@@ -2,8 +2,8 @@
 (() => {
   'use strict';
 
-  const script = document.querySelector('script[src*="app.js?v="]');
-  const localVersion = new URL(script?.src || location.href).searchParams.get('v') || '0';
+  const localVersion = document.querySelector('meta[name="pint-version"]').content;
+  const title = document.getElementById('pint-update-title');
   const notice = document.getElementById('pint-update-notice');
   const updateButton = document.getElementById('pint-update-now');
   const dismissButton = document.getElementById('pint-update-later');
@@ -23,8 +23,29 @@
     return false;
   }
 
+  let confirmationTimer;
+  function confirmUpdate() {
+    const url = new URL(location.href);
+    const requested = url.searchParams.get('v');
+    if (!url.searchParams.has('updated') || !requested || !/^\d+(?:\.\d+)*$/.test(requested)) return;
+    if (isNewer(requested, localVersion)) {
+      showUpdate(requested);
+      return;
+    }
+    url.searchParams.delete('updated');
+    history.replaceState(history.state, '', url.href);
+    title.textContent = 'You’re on the latest version';
+    message.textContent = 'PINT v' + localVersion;
+    updateButton.hidden = true;
+    notice.hidden = false;
+    confirmationTimer = window.setTimeout(() => { notice.hidden = true; }, 3000);
+  }
+
   function showUpdate(version) {
     if (!notice || dismissed || !isNewer(version, localVersion)) return;
+    window.clearTimeout(confirmationTimer);
+    title.textContent = 'A new PINT is ready';
+    updateButton.hidden = false;
     latestVersion = version;
     if (message) message.textContent = 'PINT v' + version + ' is ready. Refresh to see the latest features.';
     notice.hidden = false;
@@ -89,6 +110,7 @@
     }
   }
 
+  confirmUpdate();
   updateButton?.addEventListener('click', refreshToLatest);
   dismissButton?.addEventListener('click', () => {
     dismissed = true;

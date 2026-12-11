@@ -4,12 +4,14 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const source=fs.readFileSync('pwa.js','utf8');
 
-function makeCase(installedVersion,serverVersion){
-  const nodes=Object.fromEntries(['pint-update-notice','pint-update-now','pint-update-later','pint-update-message'].map(id=>[id,{
+function makeCase(installedVersion,serverVersion,updatedUrl){
+  const nodes=Object.fromEntries(['pint-update-notice','pint-update-title','pint-update-now','pint-update-later','pint-update-message'].map(id=>[id,{
     id,hidden:true,disabled:false,textContent:'',listeners:{},addEventListener(name,callback){this.listeners[name]=callback}
   }]));
   const callbacks={};
+  const timers=new Map();
   const window={
+    setTimeout(fn,delay){timers.set(1,{fn,delay});return 1},clearTimeout(id){timers.delete(id)},
     addEventListener(type,cb){callbacks[type]=cb},
     setInterval(){}
   };
@@ -17,11 +19,11 @@ function makeCase(installedVersion,serverVersion){
     baseURI:'https://akkaguwy.github.io/PINT/',
     hidden:false,
     getElementById:id=>nodes[id],
-    querySelector:()=>({src:'https://akkaguwy.github.io/PINT/app.js?v='+installedVersion}),
+    querySelector:()=>({content:installedVersion}),
     addEventListener(type,cb){callbacks[type]=cb}
   };
   const location={
-    href:'https://akkaguwy.github.io/PINT/?destination=Dublin&screen=home&v='+installedVersion,
+    href:updatedUrl||'https://akkaguwy.github.io/PINT/?destination=Dublin&screen=home&v='+installedVersion,
     replace(next){this.replaced=next}
   };
   const fetch=async(url,options)=>{
@@ -31,10 +33,10 @@ function makeCase(installedVersion,serverVersion){
   };
   const navigator={onLine:true};
   vm.runInNewContext(source,{
-    window,document,location,navigator,
+    window,document,location,navigator,history:{replaceState(_s,_t,url){location.href=url}},
     fetch,URL,console,Date
   });
-  return {nodes,callbacks,location,window,navigator};
+  return {nodes,callbacks,location,window,navigator,timers};
 }
 
 (async()=>{
@@ -51,6 +53,19 @@ function makeCase(installedVersion,serverVersion){
   assert.equal(next.searchParams.get('v'),'4.6');
   assert.ok(next.searchParams.get('updated'));
 
+  const landed=makeCase('4.6','4.6',next.href);
+  assert.equal(landed.nodes['pint-update-notice'].hidden,false);
+  assert.match(landed.nodes['pint-update-title'].textContent,/latest version/);
+  assert.equal(landed.nodes['pint-update-now'].hidden,true);
+  assert.equal(landed.timers.get(1).delay,3000);
+  landed.timers.get(1).fn();
+  assert.equal(landed.nodes['pint-update-notice'].hidden,true);
+  assert(!new URL(landed.location.href).searchParams.has('updated'));
+  const stale=makeCase('4.5','4.6',next.href);
+  assert.equal(stale.nodes['pint-update-now'].hidden,false);
+  assert.equal(stale.timers.size,0);
+  const html=fs.readFileSync('index.html','utf8'), worker=fs.readFileSync('sw.js','utf8');
+  assert.equal(html.match(/name="pint-version" content="([\d.]+)"/)[1],worker.match(/pint-offline-v([\d.]+)/)[1]);
   const current=makeCase('4.5','4.5');
   current.callbacks.load();
   await new Promise(resolve=>setImmediate(resolve));

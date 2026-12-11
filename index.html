@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta name="pint-version" content="4.50" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6efe2" />
@@ -655,9 +656,9 @@
   <dialog id="pub-dialog" class="modal"><form id="pub-form" class="modal-body"><button type="button" class="close" data-close="pub-dialog" aria-label="Close">×</button><span class="overline">PUB DIRECTORY</span><h2>Add a missing pub</h2><p>New pubs are shared with everyone. Check the existing listings before adding one.</p><label>Pub name<input name="name" maxlength="90" placeholder="Pub name" required /></label><label>Region<select name="region" required><option value="Cardiff">Cardiff</option><option value="Vale">Vale of Glamorgan</option><option value="Dublin">Dublin, Ireland</option><option value="Methven">Methven, New Zealand</option></select></label><label>Type of pub<select name="pubType"><option value="Pub">General pub</option><option value="Traditional">Traditional</option><option value="Cocktails">Cocktails</option><option value="Sports">Sports bar</option><option value="Live music">Live music</option><option value="Craft beer">Craft beer</option><option value="Late bar">Late bar</option><option value="Food">Food pub</option></select></label><label>Area<input name="area" maxlength="50" placeholder="e.g. Cowbridge" required /></label><label>Address (optional)<input name="address" maxlength="150" placeholder="Street and town" /></label><label>Google Maps link (optional)<input type="url" name="mapsUrl" maxlength="1200" placeholder="Paste the place’s share link" /></label><label>What makes it worth a visit?<textarea name="description" rows="3" maxlength="180" placeholder="A little about the pub..."></textarea></label><div id="pub-duplicates" aria-live="polite" hidden></div><button type="submit" class="button button-gold full">Add pub for everyone ↗</button></form></dialog>
 
   <dialog id="data-dialog" class="modal"><div class="modal-body"><button type="button" class="close" data-close="data-dialog" aria-label="Close">×</button><span class="overline">SETTINGS</span><h2>Your data</h2><p>Your pubs, pint logs and favourites currently live only in this browser. Export a backup before switching devices or clearing browser data.</p><button id="export-button" class="button button-gold full">Download JSON backup ↧</button><label class="import-label">Restore from backup<input id="import-input" type="file" accept=".json,application/json" /></label><p class="small-print">Import replaces the current data on this device, after confirmation. No public submissions or shared accounts yet.</p></div></dialog>
-  <aside id="pint-update-notice" class="pint-update-notice" aria-label="PINT update available" hidden>
+  <aside id="pint-update-notice" class="pint-update-notice" aria-label="PINT updates" hidden>
     <span class="pint-update-mark" aria-hidden="true">P<span>.</span></span>
-    <div class="pint-update-text"><strong>A new PINT is ready</strong><span id="pint-update-message">Update to the latest version.</span></div>
+    <div class="pint-update-text" role="status"><strong id="pint-update-title">A new PINT is ready</strong><span id="pint-update-message">Update to the latest version.</span></div>
     <button id="pint-update-now" class="pint-update-primary" type="button">Update</button>
     <button id="pint-update-later" class="pint-update-dismiss" type="button" aria-label="Dismiss update message">×</button>
   </aside>
@@ -677,7 +678,7 @@
   <script src="app.js?v=4.43" defer></script>
   <script src="shortlists.js?v=4.20" defer></script>
   <script src="pub_golf.js?v=4.19" defer></script>
-  <script src="pwa.js?v=4.6" defer></script>
+  <script src="pwa.js?v=4.50" defer></script>
   <script src="bingo.js?v=4.25" defer></script>
   <script src="darts.js?v=4.28" defer></script>
   <script src="recaps.js?v=4.32" defer></script>

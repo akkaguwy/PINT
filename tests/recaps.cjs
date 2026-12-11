@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const nodes=new Map();
-function node(id){if(!nodes.has(id))nodes.set(id,{id,hidden:false,value:'',files:[],innerHTML:'',textContent:'',listeners:{},addEventListener(k,v){this.listeners[k]=v},replaceChildren(){},append(){},focus(){},select(){}});return nodes.get(id)}
+function node(id){if(!nodes.has(id))nodes.set(id,{id,hidden:false,value:'',files:[],innerHTML:'',textContent:'',listeners:{},addEventListener(k,v){this.listeners[k]=v},children:[],get firstChild(){return this.children[0]||null},insertBefore(child,before){this.children.splice(before===null?this.children.length:this.children.indexOf(before),0,child)},replaceChildren(){},append(){},focus(){},select(){}});return nodes.get(id)}
 const html=fs.readFileSync('index.html','utf8');
 for(const id of ['recap-camera-photo','recap-camera-video']){
   assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1,'One camera input per ID');
@@ -21,11 +21,11 @@ class FormData{constructor(){this.data={}}set(k,v){this.data[k]=v}}
 class XHR{upload={};open(){}send(data){submitted.push(data.data);queueMicrotask(()=>{this.status=uploadError?503:201;this.responseText=JSON.stringify(uploadError?{error:'Try again'}:{saved:true});if(!uploadError)moments=[{id:'moment',nightId:night.id,mediaType:'',author:'<Akka>',venue:'The pub',note:'<script>alert(1)</script>',occurredAt:Date.now()}];this.onload()})}}
 class TestURL extends URL{static createObjectURL(){return 'blob:preview'}static revokeObjectURL(){}}
 const events={};
-const context={window:{PintDirectory:{pubs:()=>[]},PintPhotos:{resize:async()=> 'data:image/jpeg;base64,AA=='},confirm(text){confirmationText=text;return confirmed},addEventListener(){}},document:{getElementById:node,createElement(tag){return{tagName:tag.toUpperCase(),src:'',textContent:'',append(){}}},addEventListener(k,fn){events[k]=fn},body:{dataset:{screen:'recaps'}},hidden:false},location:pageLocation,history:{state:{},replaceState(_state,_title,url){pageLocation.href=String(url.href||url)}},localStorage:{getItem(k){return stored[k]||null},setItem(k,v){stored[k]=v}},navigator:{},crypto:require('node:crypto').webcrypto,URL:TestURL,Date,AbortSignal,FormData,XMLHttpRequest:XHR,setInterval(){},fetch:async url=>{if(String(url).startsWith('data:'))return{blob:async()=>({type:'image/jpeg'})};reads++;const isInvite=String(url).includes(encodeURIComponent(invited.id));return{ok:true,json:async()=>({night:isInvite?invited:night,moments:isInvite?[]:moments})}}};
+const context={window:{PintDirectory:{pubs:()=>[]},PintPhotos:{resize:async()=> 'data:image/jpeg;base64,AA=='},confirm(text){confirmationText=text;return confirmed},addEventListener(){}},document:{getElementById:node,createElement(tag){return{tagName:tag.toUpperCase(),src:'',textContent:'',append(){},addEventListener(){},querySelector:selector=>node(tag+selector)}},addEventListener(k,fn){events[k]=fn},body:{dataset:{screen:'recaps'}},hidden:false},location:pageLocation,history:{state:{},replaceState(_state,_title,url){pageLocation.href=String(url.href||url)}},localStorage:{getItem(k){return stored[k]||null},setItem(k,v){stored[k]=v}},navigator:{},crypto:require('node:crypto').webcrypto,URL:TestURL,Date,AbortSignal,FormData,XMLHttpRequest:XHR,setInterval(){},fetch:async url=>{if(String(url).startsWith('data:'))return{blob:async()=>({type:'image/jpeg'})};reads++;const isInvite=String(url).includes(encodeURIComponent(invited.id));return{ok:true,json:async()=>({night:isInvite?invited:night,moments:isInvite?[]:moments})}}};
 vm.runInNewContext(fs.readFileSync('recaps.js','utf8'),context);
 const tick=()=>new Promise(r=>setImmediate(r));
 (async()=>{
- await tick();assert.equal(node('recap-title').textContent,night.title);assert.equal(node('recap-album').hidden,false);
+ await tick();assert.equal(node('recap-album').firstChild.className,'recap-live-panel');assert.equal(node('recap-title').textContent,night.title);assert.equal(node('recap-album').hidden,false);
  form.elements.author.value='Akka';form.elements.note.value='A memory';
  await form.listeners.submit({preventDefault(){}});
  assert.equal(form.elements.note.value,'A memory','Failed upload must retain the note');assert.equal(node('recap-status').textContent,'Try again');assert(form.elements.every(n=>!n.disabled));
