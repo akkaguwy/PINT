@@ -72,6 +72,7 @@
     $('meter').max = outing.route.length || 1;
     $('meter').value = visited.length;
     $('next').textContent = next ? 'Up next · ' + next.name : 'Route complete';
+    $('next-plan').replaceChildren(...(next ? planLabels(next) : []));
     $('visit').hidden = $('walk').hidden = !next;
     $('undo').hidden = !visited.length;
     if (next) {
@@ -236,7 +237,7 @@
       state.size = state.events.size;
       if (!state.queue.size) showScoreStatus(state);
       else flushScores(state);
-      if (changed) drawScores(state);
+      if (changed) { drawScores(state); updatePlanLabels(); }
     } catch {
       if (board === state && !state.queue.size) $('score-status').textContent = 'Couldn’t refresh scores. Reconnecting…';
     } finally { state.loading = false; }
@@ -279,6 +280,7 @@
     try { localStorage.setItem(queuePrefix(state.id) + entry.id, JSON.stringify(entry)); } catch {}
     state.queue.set(entry.id, entry);
     state.events.set(entry.id, entry);
+    if (event.action === 'stop-plan') updatePlanLabels();
     if (event.action === 'add') $('person-form').reset();
     drawScores(state);
     showScoreStatus(state);
@@ -317,6 +319,73 @@
     drawScores(board);
   }
   window.setInterval(() => syncScores(board), 5000);
+  function stopPlans(state) {
+    const plans = new Map();
+    const changes = [];
+    for (const entry of state.events.values()) {
+      let event;
+      try { event = JSON.parse(entry.note); } catch { continue; }
+      if (event?.action === 'stop-plan' && typeof event.stopId === 'string') {
+        changes.push({event, time:Number(entry.occurredAt ?? entry.time), id:entry.id});
+      }
+    }
+    changes.sort((a,b) => a.time - b.time || a.id.localeCompare(b.id));
+    for (const {event} of changes) {
+      const plan = plans.get(event.stopId) || {};
+      for (const field of ['rule','drink']) {
+        if (typeof event[field] === 'string') plan[field] = event[field];
+      }
+      plans.set(event.stopId, plan);
+    }
+    return plans;
+  }
+  function updatePlanLabels() {
+    if (!outing || !board) return;
+    const plans = stopPlans(board);
+    for (const label of $('outing').querySelectorAll('[data-plan-stop]')) {
+      const plan = plans.get(label.dataset.planStop);
+      const field = label.dataset.planField;
+      label.textContent = board.ready ? (field === 'rule' ? 'Rule · ' : 'Drink · ') +
+        (plan?.[field] || (field === 'rule' ? 'No rule' : 'Your choice')) : '';
+    }
+    for (const button of $('route').querySelectorAll('[data-plan-edit]')) button.disabled = !board.ready;
+  }
+  function planLabels(stop) {
+    return ['rule','drink'].map(field => {
+      const el = document.createElement('small');
+      el.style.display = 'block';
+      el.dataset.planStop = stop.id;
+      el.dataset.planField = field;
+      return el;
+    });
+  }
+  let editPlan;
+  function closePlan() {
+    editPlan = null;
+    $('plan-form').hidden = true;
+  }
+  function openPlan(stop) {
+    if (!board?.ready) return;
+    const plan = stopPlans(board).get(stop.id) || {};
+    editPlan = {stopId:stop.id, rule:plan.rule || '', drink:plan.drink || ''};
+    $('plan-title').textContent = stop.name;
+    $('plan-rule').value = editPlan.rule;
+    $('plan-drink').value = editPlan.drink;
+    $('plan-form').hidden = false;
+    $('plan-rule').focus();
+  }
+  $('plan-cancel').onclick = closePlan;
+  $('plan-form').onsubmit = e => {
+    e.preventDefault();
+    if (!board?.ready || !editPlan) return;
+    const change = {action:'stop-plan', stopId:editPlan.stopId};
+    for (const field of ['rule','drink']) {
+      const value = $('plan-' + field).value.trim();
+      if (value !== editPlan[field]) change[field] = value;
+    }
+    if ('rule' in change || 'drink' in change) recordScore(board, change);
+    closePlan();
+  };
   function render(value) {
     outing = value;
     const joined = !!saved[value.id]?.title;
@@ -338,8 +407,15 @@
       const li = document.createElement('li');
       const area = document.createElement('small');
       area.textContent = [stop.area, visited.includes(stop.id) ? '✓ Visited' : ''].filter(Boolean).join(' · ');
-      li.append(stop.name, area);
+      li.append(stop.name, area, ...planLabels(stop));
       if (joined && editing) {
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'button button-outline';
+        edit.textContent = 'Edit rule & drink';
+        edit.dataset.planEdit = '';
+        edit.onclick = () => openPlan(stop);
+        li.append(edit);
         for (const [action,label,disabled] of [['up','Earlier',index === 0],['down','Later',index === value.route.length-1],['remove','Remove',false]]) {
           const button = document.createElement('button');
           button.className = 'button button-outline';
@@ -360,6 +436,8 @@
       }
       return li;
     }));
+    if (!editing || !value.route.some(stop => stop.id === editPlan?.stopId)) closePlan();
+    updatePlanLabels();
     options();
   }
   async function refresh() {
@@ -381,6 +459,8 @@
     busy = reading = false;
     activeId = document.body.dataset.screen === 'christmas' ? new URL(location.href).searchParams.get('outing') : null;
     outing = board = null;
+    closePlan();
+    $('add-rule').value = $('add-drink').value = '';
     photoContext = albumTag = ''; albumEpoch++;
     $('lobby').hidden = !!activeId;
     $('back').hidden = !activeId;
@@ -417,6 +497,7 @@
       busy = false;
       render(result);
       message(payload.action === 'route' ? 'Route saved for everyone.' : 'You’re on the list.');
+      return true;
     } catch (error) {
       if (epoch === generation) {
         busy = false;
@@ -436,12 +517,20 @@
   };
   $('search').oninput = options;
   $('region').onchange = options;
-  $('add').onsubmit = e => {
+  $('add').onsubmit = async e => {
     e.preventDefault();
     const pub = window.PintDirectory.pubs().find(p => p.id === $('options').value);
     if (pub && outing.route.length < 12) {
       editing = true;
-      saveRoute([...outing.route,{id:pub.id,name:pub.name,area:pub.area || pub.region || ''}]);
+      const state = board;
+      const rule = $('add-rule').value.trim(), drink = $('add-drink').value.trim();
+      if (!state?.ready) { message('The outing is still syncing. Try adding the stop again in a moment.'); return; }
+      const added = await saveRoute([...outing.route,{id:pub.id,name:pub.name,area:pub.area || pub.region || ''}]);
+      if (added && board === state) {
+        if (rule || drink || stopPlans(state).has(pub.id)) recordScore(state, {action:'stop-plan',stopId:pub.id,rule,drink});
+        if ($('add-rule').value.trim() === rule) $('add-rule').value = '';
+        if ($('add-drink').value.trim() === drink) $('add-drink').value = '';
+      }
     }
   };
   $('invite').onclick = async () => {

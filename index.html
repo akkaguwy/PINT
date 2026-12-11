@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta name="pint-version" content="4.50" />
+  <meta name="pint-version" content="4.51" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f6efe2" />
@@ -263,7 +263,7 @@
             </section>
             <section id="x-tracker" hidden aria-label="My outing progress">
               <p id="x-progress"></p><progress id="x-meter" aria-labelledby="x-progress"></progress>
-              <h3 id="x-next"></h3>
+              <h3 id="x-next"></h3><div id="x-next-plan"></div>
               <div class="bingo-toolbar">
                 <a id="x-walk" class="button button-outline" target="_blank" rel="noopener">Walking directions</a>
                 <button id="x-visit" type="button" class="button button-gold">Mark as visited</button>
@@ -272,10 +272,19 @@
             </section>
             <h3 id="x-count"></h3>
             <button id="x-edit" type="button" class="button button-outline" aria-pressed="false">Edit route</button><ol id="x-route"></ol>
+            <form id="x-plan-form" hidden>
+              <h3 id="x-plan-title"></h3>
+              <label>Pub rule (optional)<input id="x-plan-rule" maxlength="160" placeholder="e.g. No first names"></label>
+              <label>Drink (optional)<input id="x-plan-drink" maxlength="80" placeholder="e.g. Guinness"></label>
+              <div class="bingo-toolbar"><button class="button button-gold">Save changes</button>
+              <button id="x-plan-cancel" class="button button-outline" type="button">Cancel</button></div>
+            </form>
             <form id="x-add" hidden>
               <label>Destination<select id="x-region"><option value="">All destinations</option><option>Cardiff</option><option value="Vale">Vale of Glamorgan</option><option>Dublin</option><option value="Methven">Methven NZ</option></select></label>
               <label>Find a pub<input id="x-search" type="search" placeholder="Search by pub, town or region"></label>
               <label>Matching pubs<select id="x-options"></select></label>
+              <label>Pub rule (optional)<input id="x-add-rule" maxlength="160" placeholder="e.g. No first names"></label>
+              <label>Drink (optional)<input id="x-add-drink" maxlength="80" placeholder="e.g. Guinness"></label>
               <button class="button button-gold">Add stop</button>
             </form>
           </div>
@@ -682,7 +691,7 @@
   <script src="bingo.js?v=4.25" defer></script>
   <script src="darts.js?v=4.28" defer></script>
   <script src="recaps.js?v=4.32" defer></script>
-  <script src="christmas.js?v=4.49" defer></script>
+  <script src="christmas.js?v=4.51" defer></script>
   <script src="navigation.js?v=4.37" defer></script>
   <script>
     (() => {
