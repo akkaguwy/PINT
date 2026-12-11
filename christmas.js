@@ -180,24 +180,37 @@
     $('person-form').querySelector('button').disabled = !state.ready || !!state.pending;
     if (!state.ready) { $('scores').replaceChildren(); return; }
     $('scores').replaceChildren(...Array.from(scores(state).values(), player => {
-      const row = document.createElement('li'), label = document.createElement('strong');
+      const row = document.createElement('li');
+      const face = document.createElement(joined ? 'button' : 'div');
+      const name = document.createElement('strong');
+      const tally = document.createElement('span');
       const count = player.breaks.length;
-      label.textContent = player.name + ' · ' + count + (count === 1 ? ' break' : ' breaks');
-      row.className = 'bingo-toolbar';
-      row.append(label);
-      function button(title, action, target) {
-        const el = document.createElement('button');
-        el.type = 'button';
-        el.className = 'button ' + (target ? 'button-outline' : 'button-gold');
-        el.textContent = title;
-        el.setAttribute('aria-label', title + ' for ' + player.name);
-        el.disabled = !state.ready || !!state.pending;
-        el.onclick = () => recordScore(state, {name:player.name, action, target});
-        row.append(el);
-      }
+      name.className = 'rule-name';
+      name.textContent = player.name;
+      tally.className = 'rule-tally';
+      tally.textContent = count;
+      face.className = 'rule-face';
+      face.append(name, tally);
+      row.append(face);
       if (joined) {
-        button('+1 break', 'break');
-        if (count) button('Undo', 'undo', player.breaks[count - 1]);
+        const plus = document.createElement('span');
+        plus.className = 'rule-plus';
+        plus.textContent = '+';
+        plus.setAttribute('aria-hidden', 'true');
+        face.append(plus);
+        face.type = 'button';
+        face.disabled = !!state.pending;
+        face.setAttribute('aria-label', 'Add a rule break for ' + player.name + ', currently ' + count);
+        face.onclick = () => recordScore(state, {name:player.name, action:'break'});
+
+        const undo = document.createElement('button');
+        undo.type = 'button';
+        undo.className = 'rule-undo';
+        undo.textContent = 'Undo';
+        undo.disabled = !count || !!state.pending;
+        undo.setAttribute('aria-label', 'Undo last rule break for ' + player.name);
+        undo.onclick = () => recordScore(state, {name:player.name, action:'undo', target:player.breaks[count - 1]});
+        row.append(undo);
       }
       return row;
     }));
