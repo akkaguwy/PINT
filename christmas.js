@@ -163,7 +163,8 @@
       return people.get(key);
     }
     outing.members.forEach(person);
-    for (const moment of state.events.values()) {
+    const chronological = Array.from(state.events.values()).sort((a,b) => (a.occurredAt ?? a.time) - (b.occurredAt ?? b.time));
+    for (const moment of chronological) {
       let event;
       try { event = JSON.parse(moment.note); } catch { continue; }
       if (!event || typeof event.name !== 'string' || !personKey(event.name)) continue;
@@ -177,7 +178,7 @@
   function drawScores(state) {
     const joined = !!saved[state.id]?.title;
     $('person-form').hidden = !joined;
-    $('person-form').querySelector('button').disabled = !state.ready || !!state.pending;
+    $('person-form').querySelector('button').disabled = !state.ready;
     if (!state.ready) { $('scores').replaceChildren(); return; }
     $('scores').replaceChildren(...Array.from(scores(state).values(), player => {
       const row = document.createElement('li');
@@ -199,7 +200,6 @@
         plus.setAttribute('aria-hidden', 'true');
         face.append(plus);
         face.type = 'button';
-        face.disabled = !!state.pending;
         face.setAttribute('aria-label', 'Add a rule break for ' + player.name + ', currently ' + count);
         face.onclick = () => recordScore(state, {name:player.name, action:'break'});
 
@@ -207,7 +207,7 @@
         undo.type = 'button';
         undo.className = 'rule-undo';
         undo.textContent = 'Undo';
-        undo.disabled = !count || !!state.pending;
+        undo.disabled = !count;
         undo.setAttribute('aria-label', 'Undo last rule break for ' + player.name);
         undo.onclick = () => recordScore(state, {name:player.name, action:'undo', target:player.breaks[count - 1]});
         row.append(undo);
@@ -227,42 +227,65 @@
       if (!state.ready) await api.openScorebook(state.album);
       const {moments} = await api.readScorebook(state.album);
       if (board !== state) return;
-      for (const m of moments) state.events.set(m.id, m);
+      for (const m of moments) {
+        state.events.set(m.id, m);
+        if (state.queue.has(m.id)) acknowledgeScore(state, m.id);
+      }
       const changed = !state.ready || state.size !== state.events.size;
       state.ready = true;
       state.size = state.events.size;
-      if (!state.pending && !state.sending) $('score-status').textContent = '';
+      if (!state.queue.size) showScoreStatus(state);
+      else flushScores(state);
       if (changed) drawScores(state);
     } catch {
-      if (board === state && !state.pending) $('score-status').textContent = 'Couldn’t refresh scores. Reconnecting…';
+      if (board === state && !state.queue.size) $('score-status').textContent = 'Couldn’t refresh scores. Reconnecting…';
     } finally { state.loading = false; }
   }
-  async function recordScore(state, event) {
-    if (board !== state || !state.ready || state.sending) return;
-    const pending = state.pending || {id:crypto.randomUUID(), note:JSON.stringify(event), time:Date.now()};
-    state.pending = pending;
+  const queuePrefix = id => 'pint-rule-queue:' + id + ':';
+  function acknowledgeScore(state, id) {
+    state.queue.delete(id);
+    try { localStorage.removeItem(queuePrefix(state.id) + id); } catch {}
+  }
+  function showScoreStatus(state) {
+    if (board !== state) return;
+    const n = state.queue.size;
+    $('score-retry').hidden = !n || !state.failed;
+    $('score-status').textContent = n
+      ? n + (n === 1 ? ' change' : ' changes') + (state.failed ? ' waiting to sync.' : ' syncing…')
+      : '';
+  }
+  async function flushScores(state) {
+    if (!state?.ready || board !== state || state.sending || !state.queue.size) return;
     state.sending = true;
-    drawScores(state);
-    $('score-retry').hidden = true;
-    $('score-status').textContent = 'Saving…';
+    state.failed = false;
+    showScoreStatus(state);
     try {
-      await api.recordRuleEvent(state.album, pending);
-      state.events.set(pending.id, pending);
-      state.pending = null;
-      if (state !== board) return;
-      if (JSON.parse(pending.note).action === 'add') $('person-form').reset();
-      $('score-status').textContent = 'Saved.';
-    } catch {
-      if (state === board) {
-        $('score-status').textContent = 'Couldn’t confirm the save.';
-        $('score-retry').hidden = false;
+      while (state.queue.size && board === state) {
+        const entry = state.queue.values().next().value;
+        await api.recordRuleEvent(state.album, entry);
+        acknowledgeScore(state, entry.id);
+        showScoreStatus(state);
       }
+    } catch {
+      state.failed = true;
     } finally {
       state.sending = false;
-      if (state === board) drawScores(state);
+      showScoreStatus(state);
     }
   }
-  $('score-retry').onclick = () => { if (board?.pending) recordScore(board); };
+  function recordScore(state, event) {
+    if (board !== state || !state.ready) return;
+    const entry = {id:crypto.randomUUID(), note:JSON.stringify(event), time:Date.now()};
+    try { localStorage.setItem(queuePrefix(state.id) + entry.id, JSON.stringify(entry)); } catch {}
+    state.queue.set(entry.id, entry);
+    state.events.set(entry.id, entry);
+    if (event.action === 'add') $('person-form').reset();
+    drawScores(state);
+    showScoreStatus(state);
+    flushScores(state);
+  }
+  $('score-retry').onclick = () => flushScores(board);
+  window.addEventListener('online', () => flushScores(board));
   $('person-form').onsubmit = e => {
     e.preventDefault();
     const name = e.target.elements.person.value.trim();
@@ -275,7 +298,17 @@
   };
   function openScores(id) {
     if (board?.id !== id) {
-      board = {id, events:new Map()};
+      board = {id, events:new Map(), queue:new Map()};
+      const prefix = queuePrefix(id);
+      try {
+        const entries = Object.keys(localStorage).filter(key => key.startsWith(prefix))
+          .map(key => JSON.parse(localStorage.getItem(key))).filter(entry => entry?.id && entry.note)
+          .sort((a,b) => a.time - b.time);
+        for (const entry of entries) {
+          board.queue.set(entry.id, entry);
+          board.events.set(entry.id, entry);
+        }
+      } catch {}
       $('person-form').reset();
       $('score-retry').hidden = true;
       $('score-status').textContent = 'Loading scores…';
