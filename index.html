@@ -236,6 +236,16 @@
               <button class="button button-gold">Join outing</button></form>
             <button id="x-invite" class="button button-outline">Share invite</button>
             <input id="x-link" aria-label="Copy outing invitation link" readonly hidden>
+            <section aria-labelledby="x-score-heading">
+              <h3 id="x-score-heading">Rule breaks</h3>
+              <ul id="x-scores"></ul>
+              <form id="x-person-form" hidden>
+                <label>Name or nickname<input name="person" maxlength="40" required></label>
+                <button class="button button-outline">Add person</button>
+              </form>
+              <p id="x-score-status" role="status"></p>
+              <button id="x-score-retry" class="button button-outline" hidden>Retry save</button>
+            </section>
             <section aria-labelledby="x-photo-heading">
               <h3 id="x-photo-heading">Outing photos</h3>
               <div id="x-photo-controls" hidden>
@@ -653,7 +663,7 @@
   </aside>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <script src="photos.js" defer></script>
-  <script src="shared.js?v=4.46" defer></script>
+  <script src="shared.js?v=4.47" defer></script>
   <script src="feedback.js?v=4.24" defer></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
   <script src="dublin_directory.js?v=4.36" defer></script>
@@ -671,7 +681,7 @@
   <script src="bingo.js?v=4.25" defer></script>
   <script src="darts.js?v=4.28" defer></script>
   <script src="recaps.js?v=4.32" defer></script>
-  <script src="christmas.js?v=4.46" defer></script>
+  <script src="christmas.js?v=4.47" defer></script>
   <script src="navigation.js?v=4.37" defer></script>
   <script>
     (() => {

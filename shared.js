@@ -54,6 +54,14 @@
     if (albumRequest) await albumRequest.catch(() => {});
   }
   window.PintShared = {outingPhotos, uploadOutingPhoto,
+    openScorebook: id => call('/api/recaps', {id, title:'12 Pubs rule breaks'}),
+    readScorebook: id => call('/api/recaps?id=' + encodeURIComponent(id)),
+    async recordRuleEvent(nightId, event) {
+      const data = new FormData();
+      Object.entries({nightId, id:event.id, note:event.note, occurredAt:event.time, author:'12 Pubs'}).forEach(([k,v]) => data.set(k,v));
+      const response = await fetch(API + '/api/recaps/moments', {method:'POST', body:data, signal:AbortSignal.timeout(20000)});
+      if (!response.ok) throw Error('Score could not be saved.');
+    },
     photoUrls(review) {
       return Array.from({ length: Math.min(3, Number(review.photoCount) || 0) },
         (_, i) => API + '/api/photos/' + encodeURIComponent(review.id) + '/' + i);

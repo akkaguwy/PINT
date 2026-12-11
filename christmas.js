@@ -153,12 +153,131 @@
   }
   $('retry').onclick = postPhoto;
   window.setInterval(() => { if (activeId) refreshAlbum(); }, 30000);
+  let board;
+  const personKey = name => name.trim().toLowerCase();
+  function scores(state) {
+    const people = new Map(), undone = new Set();
+    function person(name) {
+      const key = personKey(name);
+      if (!people.has(key)) people.set(key, {name, breaks:[]});
+      return people.get(key);
+    }
+    outing.members.forEach(person);
+    for (const moment of state.events.values()) {
+      let event;
+      try { event = JSON.parse(moment.note); } catch { continue; }
+      if (!event || typeof event.name !== 'string' || !personKey(event.name)) continue;
+      const player = person(event.name);
+      if (event.action === 'break') player.breaks.push(moment.id);
+      if (event.action === 'undo') undone.add(event.target);
+    }
+    for (const player of people.values()) player.breaks = player.breaks.filter(id => !undone.has(id));
+    return people;
+  }
+  function drawScores(state) {
+    const joined = !!saved[state.id]?.title;
+    $('person-form').hidden = !joined;
+    $('person-form').querySelector('button').disabled = !state.ready || !!state.pending;
+    if (!state.ready) { $('scores').replaceChildren(); return; }
+    $('scores').replaceChildren(...Array.from(scores(state).values(), player => {
+      const row = document.createElement('li'), label = document.createElement('strong');
+      const count = player.breaks.length;
+      label.textContent = player.name + ' · ' + count + (count === 1 ? ' break' : ' breaks');
+      row.className = 'bingo-toolbar';
+      row.append(label);
+      function button(title, action, target) {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'button ' + (target ? 'button-outline' : 'button-gold');
+        el.textContent = title;
+        el.setAttribute('aria-label', title + ' for ' + player.name);
+        el.disabled = !state.ready || !!state.pending;
+        el.onclick = () => recordScore(state, {name:player.name, action, target});
+        row.append(el);
+      }
+      if (joined) {
+        button('+1 break', 'break');
+        if (count) button('Undo', 'undo', player.breaks[count - 1]);
+      }
+      return row;
+    }));
+  }
+  async function syncScores(state) {
+    if (!state || board !== state || state.loading || document.hidden) return;
+    state.loading = true;
+    try {
+      if (!state.album) {
+        const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('PINT rule breaks/' + state.id));
+        const h = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('');
+        state.album = [h.slice(0,8), h.slice(8,12), '4' + h.slice(13,16), '8' + h.slice(17,20), h.slice(20,32)].join('-');
+      }
+      if (!state.ready) await api.openScorebook(state.album);
+      const {moments} = await api.readScorebook(state.album);
+      if (board !== state) return;
+      for (const m of moments) state.events.set(m.id, m);
+      const changed = !state.ready || state.size !== state.events.size;
+      state.ready = true;
+      state.size = state.events.size;
+      if (!state.pending && !state.sending) $('score-status').textContent = '';
+      if (changed) drawScores(state);
+    } catch {
+      if (board === state && !state.pending) $('score-status').textContent = 'Couldn’t refresh scores. Reconnecting…';
+    } finally { state.loading = false; }
+  }
+  async function recordScore(state, event) {
+    if (board !== state || !state.ready || state.sending) return;
+    const pending = state.pending || {id:crypto.randomUUID(), note:JSON.stringify(event), time:Date.now()};
+    state.pending = pending;
+    state.sending = true;
+    drawScores(state);
+    $('score-retry').hidden = true;
+    $('score-status').textContent = 'Saving…';
+    try {
+      await api.recordRuleEvent(state.album, pending);
+      state.events.set(pending.id, pending);
+      state.pending = null;
+      if (state !== board) return;
+      if (JSON.parse(pending.note).action === 'add') $('person-form').reset();
+      $('score-status').textContent = 'Saved.';
+    } catch {
+      if (state === board) {
+        $('score-status').textContent = 'Couldn’t confirm the save.';
+        $('score-retry').hidden = false;
+      }
+    } finally {
+      state.sending = false;
+      if (state === board) drawScores(state);
+    }
+  }
+  $('score-retry').onclick = () => { if (board?.pending) recordScore(board); };
+  $('person-form').onsubmit = e => {
+    e.preventDefault();
+    const name = e.target.elements.person.value.trim();
+    if (!board || !name) return;
+    if (scores(board).has(personKey(name))) {
+      $('score-status').textContent = 'Already on the list. Use a nickname for someone with the same name.';
+      return;
+    }
+    recordScore(board, {action:'add', name});
+  };
+  function openScores(id) {
+    if (board?.id !== id) {
+      board = {id, events:new Map()};
+      $('person-form').reset();
+      $('score-retry').hidden = true;
+      $('score-status').textContent = 'Loading scores…';
+      syncScores(board);
+    }
+    drawScores(board);
+  }
+  window.setInterval(() => syncScores(board), 5000);
   function render(value) {
     outing = value;
     const joined = !!saved[value.id]?.title;
     $('outing').hidden = false;
     $('photo-controls').hidden = !joined;
     openAlbum(value.id);
+    openScores(value.id);
     $('title').textContent = value.title;
     $('members').textContent = 'Going · ' + value.members.join(', ');
     const visited = tracker(joined);
@@ -215,7 +334,7 @@
     generation++;
     busy = reading = false;
     activeId = document.body.dataset.screen === 'christmas' ? new URL(location.href).searchParams.get('outing') : null;
-    outing = null;
+    outing = board = null;
     photoContext = albumTag = ''; albumEpoch++;
     $('lobby').hidden = !!activeId;
     $('back').hidden = !activeId;
